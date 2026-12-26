@@ -1,5 +1,12 @@
 # 拾记 · 专注番茄钟（静态站点）
 
+## 在线地址（2026-12-26 已上线并实测）
+
+- GitHub Pages：<https://wanghaaoming.github.io/pomodoro-timer/>
+- Cloudflare Pages：<https://pomodoro-timer-8zc.pages.dev/>
+
+仓库：<https://github.com/wanghaaoming/pomodoro-timer> （`main` 为源码；`gh-pages` 分支为站点根目录，供 Pages 发布）
+
 原 EdgeOne Pages 站点（`https://pomodoro-timer-gck6ehq3.edgeone.run`）的静态版本，已改托管到 GitHub Pages / Cloudflare Pages。
 
 ## 目录结构

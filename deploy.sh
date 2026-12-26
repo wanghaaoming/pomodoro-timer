@@ -13,13 +13,17 @@ if ! gh repo view "$REPO" >/dev/null 2>&1; then
   gh repo create "$REPO" --public --source=. --remote=origin --push
 fi
 git push -u origin HEAD
-# 开启 Pages：main 分支 + 根目录
-gh api -X POST "repos/$(gh repo view --json owner,name -q '.owner.login + "/" + .name')/pages" \
-  -f source[branch]=main -f source[path]=/ >/dev/null 2>&1 || \
-  gh api -X PUT "repos/$(gh repo view --json owner,name -q '.owner.login + "/" + .name')/pages" \
-  -f source[branch]=main -f source[path]=/ >/dev/null
-echo "Pages 状态: $(gh api "repos/$(gh repo view --json owner,name -q '.owner.login + "/" + .name')/pages" -q '.html_url + " | " + .status')"
+# 开启 Pages：gh-pages 分支 + 根目录
+OWNER_REPO=$(gh repo view --json owner,name -q '.owner.login + "/" + .name')
+# 把站点根目录发布到 gh-pages 分支
+git subtree push --prefix . gh-pages 2>/dev/null || true
+gh api -X POST "repos/$OWNER_REPO/pages" \
+  -f source[branch]=gh-pages -f source[path]=/ >/dev/null 2>&1 || \
+  gh api -X PUT "repos/$OWNER_REPO/pages" \
+  -f source[branch]=gh-pages -f source[path]=/ >/dev/null
+echo "Pages 状态: $(gh api "repos/$OWNER_REPO/pages" -q '.html_url + " | " + .status')"
 
 echo "== Cloudflare Pages =="
-npx --yes wrangler pages project create "$REPO" >/dev/null 2>&1 || true
-npx --yes wrangler pages deploy . --project-name "$REPO" --branch main
+# 注意：wrangler v4 的 pages deploy 行为有变，这里固定用 v3（可正常创建 *.pages.dev 项目）
+npx --yes wrangler@3 pages project create "$REPO" --production-branch=main >/dev/null 2>&1 || true
+npx --yes wrangler@3 pages deploy . --project-name "$REPO" --branch main
