@@ -1,0 +1,13 @@
+{
+  // Cloudflare Pages 配置：静态站点 + Pages Functions + KV
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pomodoro-timer",
+  "pages_build_output_dir": ".",
+  "compatibility_date": "2026-12-26",
+  "kv_namespaces": [
+    {
+      "binding": "SYNC_STATE",
+      "id": "bce201cdef2247c3bccb309c47f62b43"
+    }
+  ]
+}

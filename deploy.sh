@@ -24,6 +24,7 @@ gh api -X POST "repos/$OWNER_REPO/pages" \
 echo "Pages 状态: $(gh api "repos/$OWNER_REPO/pages" -q '.html_url + " | " + .status')"
 
 echo "== Cloudflare Pages =="
-# 注意：wrangler v4 的 pages deploy 行为有变，这里固定用 v3（可正常创建 *.pages.dev 项目）
-npx --yes wrangler@3 pages project create "$REPO" --production-branch=main >/dev/null 2>&1 || true
-npx --yes wrangler@3 pages deploy . --project-name "$REPO" --branch main
+# 用 wrangler v4 的 pages deploy（不要用 wrangler deploy，那会建成 Workers，国内直连不通）
+# functions/ 目录会被自动打包为 Pages Functions；KV 绑定见 wrangler.jsonc
+npx --yes wrangler pages project create "$REPO" --production-branch=main >/dev/null 2>&1 || true
+npx --yes wrangler pages deploy . --project-name "$REPO" --branch main
