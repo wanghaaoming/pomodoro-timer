@@ -975,7 +975,7 @@
         <button class="btn-outline" id="syncMergeBtn" type="button">从云端合并</button>
         <button class="btn-outline" id="syncOffBtn" type="button">关闭同步</button>
       </div>
-      <div class="sync-status-text" id="syncStatusText">本站为静态托管（GitHub Pages），数据仅保存在本机浏览器，不支持云端同步</div>
+      <div class="sync-status-text" id="syncStatusText">默认仅保存在本机浏览器；开启云端同步后，可在多台设备间自动同步待办 / 灵感 / 历史</div>
       <div class="divider"></div>
       <div class="field-label">数据备份</div>
       <div class="backup-actions">
@@ -2063,7 +2063,7 @@
     pill.className = 'sync-pill' + (syncBusy ? ' busy' : syncStatus === 'on' ? ' on' : syncStatus === 'error' ? ' error' : '');
     if (!state.syncCode) {
       txt.textContent = '本地保存';
-      if (label) label.textContent = '本站为静态托管（GitHub Pages），仅在本机浏览器保存数据，不支持云端同步';
+      if (label) label.textContent = '默认仅保存在本机浏览器；开启云端同步后，可在多台设备间自动同步待办 / 灵感 / 历史';
     } else if (syncBusy) {
       txt.textContent = '同步中…';
       if (label) label.textContent = '正在与云端同步…';
@@ -2078,10 +2078,17 @@
       $('syncCodeInput').value = state.syncCode;
     }
   }
-  const CLOUD_SYNC_AVAILABLE = false; // GitHub Pages 静态托管，无服务端函数，云端同步不可用
+  const CLOUD_SYNC_AVAILABLE = true; // 云端同步已恢复：Cloudflare Pages Functions + KV
+  const CLOUD_API_ORIGIN = 'https://pomodoro-timer-8zc.pages.dev';
+  // 接口基址：Cloudflare Pages 同源用相对路径；GitHub Pages 等静态托管走 Cloudflare 绝对地址（服务端已开 CORS）
+  const CLOUD_API_BASE = (function () {
+    var h = (window.location.hostname || '').toLowerCase();
+    if (h.endsWith('github.io') || h.endsWith('githubusercontent.com')) return CLOUD_API_ORIGIN;
+    return '';
+  })();
   async function cloudRequest(method, payload) {
-    if (!CLOUD_SYNC_AVAILABLE) throw new Error('云端同步不可用（静态托管）');
-    const url = '/api/state?code=' + encodeURIComponent(state.syncCode);
+    if (!CLOUD_SYNC_AVAILABLE) throw new Error('云端同步不可用');
+    const url = CLOUD_API_BASE + '/api/state?code=' + encodeURIComponent(state.syncCode);
     const opts = { method };
     if (payload) {
       opts.headers = { 'Content-Type': 'application/json' };
@@ -2169,7 +2176,7 @@
     syncPollId = setInterval(pollCloudOnce, 20000);
   }
   async function connectSync(code) {
-    if (!CLOUD_SYNC_AVAILABLE) { toast('本站为静态托管，不支持云端同步；数据已保存在本机浏览器'); return; }
+    if (!CLOUD_SYNC_AVAILABLE) { toast('云端同步暂不可用；数据已保存在本机浏览器'); return; }
     state.syncCode = code;
     $('syncCodeInput').value = code;
     clearTimeout(pushTimer);
@@ -2188,23 +2195,23 @@
   $('syncPill').addEventListener('click', () => openSettings());
   $('genCodeBtn').addEventListener('click', () => { $('syncCodeInput').value = makeCode(); });
   $('syncQuickStartBtn').addEventListener('click', () => {
-    if (!CLOUD_SYNC_AVAILABLE) { toast('本站为静态托管，不支持云端同步；数据已保存在本机浏览器'); return; }
+    if (!CLOUD_SYNC_AVAILABLE) { toast('云端同步暂不可用；数据已保存在本机浏览器'); return; }
     connectSync(makeCode());
   });
   $('connectSyncBtn').addEventListener('click', () => {
     const code = $('syncCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (!CLOUD_SYNC_AVAILABLE) { toast('本站为静态托管，不支持云端同步；数据已保存在本机浏览器'); return; }
+    if (!CLOUD_SYNC_AVAILABLE) { toast('云端同步暂不可用；数据已保存在本机浏览器'); return; }
     if (code.length < 4) { toast('同步码至少 4 位，可点「一键开启」自动创建'); return; }
     connectSync(code);
   });
   $('syncNowBtn').addEventListener('click', async () => {
-    if (!CLOUD_SYNC_AVAILABLE) { toast('本站为静态托管，不支持云端同步'); return; }
+    if (!CLOUD_SYNC_AVAILABLE) { toast('云端同步暂不可用'); return; }
     if (!state.syncCode) { toast('请先填写同步码并点「连接」'); return; }
     await pushCloud();
     toast(syncStatus === 'on' ? '已与云端同步' : '同步失败，数据仍保存在本机');
   });
   $('syncMergeBtn').addEventListener('click', async () => {
-    if (!CLOUD_SYNC_AVAILABLE) { toast('本站为静态托管，不支持云端同步'); return; }
+    if (!CLOUD_SYNC_AVAILABLE) { toast('云端同步暂不可用'); return; }
     if (!state.syncCode) { toast('请先填写同步码并点「连接」'); return; }
     const res = await pullCloud(true);
     if (res) { await pushCloud(); toast('已合并云端与本地数据'); }
