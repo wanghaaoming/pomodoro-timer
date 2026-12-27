@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="locked">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -760,6 +760,53 @@
     .nextup { margin-left: 18px; margin-right: 18px; }
     .task-list, .note-list { padding: 0 12px; }
   }
+
+  /* ---------- 访问口令锁 ---------- */
+  html.locked .app, html.locked .modal-mask, html.locked .toast { display: none !important; }
+  .lock-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    display: none; align-items: center; justify-content: center; padding: 24px;
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 18%, rgba(255, 107, 87, .16), transparent 72%),
+      var(--bg);
+    overflow-y: auto;
+  }
+  html.locked .lock-screen { display: flex; }
+  .lock-card {
+    width: min(420px, 100%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 34px 30px 24px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+  .lock-icon {
+    width: 52px; height: 52px; margin: 0 auto 16px;
+    border-radius: 16px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--border-strong);
+  }
+  .lock-icon svg { width: 24px; height: 24px; }
+  .lock-card h1 { font-size: 20px; font-weight: 700; letter-spacing: .02em; }
+  .lock-desc { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+  .lock-input {
+    width: 100%; margin-top: 20px; padding: 14px 16px;
+    border-radius: 14px; border: 1px solid var(--border-strong);
+    background: var(--surface-2); color: var(--text);
+    font-size: 16px; text-align: center; letter-spacing: .14em; outline: none;
+  }
+  .lock-input:focus { border-color: var(--accent); }
+  .lock-btn {
+    width: 100%; margin-top: 12px; padding: 14px;
+    border: 0; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(135deg, #ff7d66, #e94e3d);
+    color: #fff; font-size: 15px; font-weight: 700;
+    box-shadow: 0 10px 26px rgba(233, 78, 61, .30);
+  }
+  .lock-btn:active { transform: translateY(1px); }
+  .lock-error { min-height: 18px; margin-top: 10px; font-size: 12px; color: #ff8a75; }
+  .lock-foot { margin-top: 6px; font-size: 11.5px; color: var(--dim); }
 </style>
 </head>
 <body data-mode="focus">
@@ -977,6 +1024,21 @@
       </div>
       <div class="sync-status-text" id="syncStatusText">默认仅保存在本机浏览器；开启云端同步后，可在多台设备间自动同步待办 / 灵感 / 历史</div>
       <div class="divider"></div>
+      <div class="field-label">访问口令</div>
+      <div class="field-hint" style="margin-top:-6px">公开链接只有输入口令才能打开并同步数据；改口令后其他设备需重新输入</div>
+      <div class="sync-row" style="margin-bottom:8px">
+        <input class="code-input" id="lockCurrentPw" type="password" placeholder="当前口令" autocomplete="off">
+        <input class="code-input" id="lockNewPw" type="password" placeholder="新口令（4-32位）" autocomplete="off">
+      </div>
+      <div class="sync-row">
+        <button class="btn-outline" id="lockChangeBtn" type="button" style="width:100%">修改访问口令</button>
+      </div>
+      <div class="sync-row" style="margin-top:8px">
+        <input class="code-input" id="lockShareLink" type="text" readonly placeholder="设备链接">
+        <button class="btn-outline" id="lockCopyLinkBtn" type="button" style="white-space:nowrap">复制链接</button>
+      </div>
+      <div class="field-hint" style="margin-top:6px">换设备时打开这个链接、再输入口令即可解锁（链接里只有校验哈希，不含明文口令）</div>
+      <div class="divider"></div>
       <div class="field-label">数据备份</div>
       <div class="backup-actions">
         <button class="btn-outline" id="exportJsonBtn" type="button">导出备份 (.json)</button>
@@ -1052,8 +1114,253 @@
 
 <div class="toast" id="toast"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
+<!-- 访问口令锁：未解锁时覆盖整站内容 -->
+<div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lock-card">
+    <div class="lock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="10.5" width="16" height="10.5" rx="2.4"/>
+        <path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/>
+      </svg>
+    </div>
+    <h1 id="lockTitle">拾记 · 私人空间</h1>
+    <p class="lock-desc">输入访问口令，解锁待办、灵感日记与番茄钟<br>本机记住解锁状态，换设备才需再输一次</p>
+    <input class="lock-input" id="lockInput" type="password" inputmode="text" autocomplete="off" placeholder="输入访问口令" aria-label="访问口令">
+    <button class="lock-btn" id="lockBtn" type="button">解锁</button>
+    <div class="lock-error" id="lockError" role="alert" aria-live="polite"></div>
+    <p class="lock-foot">口令可在设置中随时修改</p>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   访问口令锁：口令只在前端校验，哈希存 localStorage（不上服务端鉴权）
+   - 未解锁时整站内容隐藏、不可操作
+   - 解锁状态记在本机 localStorage，换设备 / 清缓存需重输
+   - 设置面板可改口令：本机立即生效，并随云端同步传给其他设备，其他设备需重新输入
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var LOCK_KEY = 'pmt.lock.v1';
+  var UNLOCK_KEY = 'pmt.unlocked.v1';
+  var DEFAULT_SALT = 'pmt-default';
+  // 默认口令 2468 的哈希（sha256(salt + '|' + 口令)）
+  var DEFAULT_HASH = '4c1aac01d688358cc6a293ec3cc250c65cc9a92308d67988daa0fc4b9628037f';
+
+  /* ---- SHA-256（纯 JS，浏览器端同步计算，不依赖网络与 WebCrypto） ---- */
+  var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0xfc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x6ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  function rr(n, x) { return ((x >>> n) | (x << (32 - n))) >>> 0; }
+  function sha256(msg) {
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var bytes = [], i, c;
+    for (i = 0; i < msg.length; i++) {
+      c = msg.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0xd800 || c >= 0xe000) bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else {
+        i++;
+        var c2 = 0x10000 + (((c & 0x3ff) << 10) | (msg.charCodeAt(i) & 0x3ff));
+        bytes.push(0xf0 | (c2 >> 18), 0x80 | ((c2 >> 12) & 63), 0x80 | ((c2 >> 6) & 63), 0x80 | (c2 & 63));
+      }
+    }
+    var bits = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    bytes.push(0, 0, 0, 0, (bits >>> 24) & 255, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255);
+    var w = new Uint32Array(64);
+    var off;
+    for (off = 0; off < bytes.length; off += 64) {
+      for (i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+      for (i = 16; i < 64; i++) {
+        var s0 = (rr(7, w[i - 15]) ^ rr(18, w[i - 15]) ^ (w[i - 15] >>> 3)) >>> 0;
+        var s1 = (rr(17, w[i - 2]) ^ rr(19, w[i - 2]) ^ (w[i - 2] >>> 10)) >>> 0;
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], cc = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = (rr(6, e) ^ rr(11, e) ^ rr(25, e)) >>> 0;
+        var ch = ((e & f) ^ ((~e) & g)) >>> 0;
+        var t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        var S0 = (rr(2, a) ^ rr(13, a) ^ rr(22, a)) >>> 0;
+        var mj = ((a & b) ^ (a & cc) ^ (b & cc)) >>> 0;
+        var t2 = (S0 + mj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = cc; cc = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H = [(H[0] + a) >>> 0, (H[1] + b) >>> 0, (H[2] + cc) >>> 0, (H[3] + d) >>> 0,
+           (H[4] + e) >>> 0, (H[5] + f) >>> 0, (H[6] + g) >>> 0, (H[7] + h) >>> 0];
+    }
+    return H.map(function (x) { return (x >>> 0).toString(16).padStart(8, '0'); }).join('');
+  }
+
+  function randomSalt() {
+    var s = '';
+    try {
+      var arr = new Uint8Array(8);
+      (window.crypto || window.msCrypto).getRandomValues(arr);
+      for (var i = 0; i < arr.length; i++) s += ('0' + arr[i].toString(16)).slice(-2);
+    } catch (e) {
+      s = (Date.now().toString(16) + Math.random().toString(16).slice(2)).slice(0, 16);
+    }
+    return 'pmt-' + s;
+  }
+
+  function readLock() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
+      if (raw && typeof raw.hash === 'string' && raw.hash.length === 64 && typeof raw.salt === 'string') return raw;
+    } catch (e) {}
+    return { salt: DEFAULT_SALT, hash: DEFAULT_HASH, ts: 0 };
+  }
+  function writeLock(rec) {
+    try { localStorage.setItem(LOCK_KEY, JSON.stringify({ salt: rec.salt, hash: rec.hash, ts: rec.ts || 0 })); } catch (e) {}
+  }
+  function readToken() {
+    try { return JSON.parse(localStorage.getItem(UNLOCK_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function writeToken(rec) {
+    try { localStorage.setItem(UNLOCK_KEY, JSON.stringify({ hash: rec.hash, ts: rec.ts || 0, at: Date.now() })); } catch (e) {}
+  }
+  function clearToken() {
+    try { localStorage.removeItem(UNLOCK_KEY); } catch (e) {}
+  }
+
+  function verify(pw, rec) {
+    if (pw === undefined || pw === null) return false;
+    return sha256(rec.salt + '|' + pw) === rec.hash;
+  }
+  function isUnlocked() {
+    var rec = readLock();
+    var t = readToken();
+    return !!(t && t.hash === rec.hash);
+  }
+
+  var els = {};
+  function showLock(msg) {
+    document.documentElement.classList.add('locked');
+    if (els.error) els.error.textContent = msg || '';
+    if (els.input) { els.input.value = ''; try { els.input.focus(); } catch (e) {} }
+  }
+  function hideLock() {
+    document.documentElement.classList.remove('locked');
+    if (els.error) els.error.textContent = '';
+  }
+  function apply() {
+    if (isUnlocked()) hideLock(); else showLock('');
+  }
+  function unlock() {
+    var rec = readLock();
+    writeToken(rec);
+    hideLock();
+    try { document.dispatchEvent(new CustomEvent('pmt-unlocked')); } catch (e) {}
+  }
+  function lockNow() {
+    clearToken();
+    showLock('口令已更新，请重新输入');
+  }
+  // 改口令：本机立即生效（并保持解锁），同步给其他设备
+  function changePassword(current, next) {
+    var rec = readLock();
+    if (!verify(current, rec)) return { ok: false, msg: '当前口令不正确' };
+    if (!next || next.length < 4 || next.length > 32) return { ok: false, msg: '新口令需 4-32 位' };
+    var salt = randomSalt();
+    var nextRec = { salt: salt, hash: sha256(salt + '|' + next), ts: Date.now() };
+    writeLock(nextRec);
+    writeToken(nextRec);
+    return { ok: true, rec: nextRec };
+  }
+  // 云端同步带来别处改过的口令：更新本机哈希，并要求重新输入
+  function applyRemoteLock(remote) {
+    if (!remote || typeof remote.hash !== 'string' || remote.hash.length !== 64) return false;
+    var local = readLock();
+    if (Number(remote.ts || 0) <= Number(local.ts || 0)) return false;
+    writeLock({ salt: remote.salt, hash: remote.hash, ts: Number(remote.ts || 0) });
+    clearToken();
+    // 重新加载：整站内容重新回到锁页，需要重新输入口令
+    try { location.reload(); } catch (e) { showLock('口令已更新，请重新输入'); }
+    return true;
+  }
+
+  // 设备链接可携带口令哈希（只有哈希，不含明文口令）：
+  // 换设备时用这个链接打开，再输入口令即可，无需服务端改动。
+  function encodeLock(rec) {
+    try {
+      return btoa(JSON.stringify({ salt: rec.salt, hash: rec.hash, ts: rec.ts || 0 }));
+    } catch (e) { return ''; }
+  }
+  function decodeLock(str) {
+    try {
+      var o = JSON.parse(atob(str));
+      if (o && typeof o.hash === 'string' && o.hash.length === 64 && typeof o.salt === 'string') return o;
+    } catch (e) {}
+    return null;
+  }
+  function shareLink() {
+    var base = location.origin + location.pathname;
+    var code = encodeLock(readLock());
+    return code ? (base + '#lock=' + code) : base;
+  }
+  function applyFromHash() {
+    var h = (location.hash || '').replace(/^#/, '');
+    var m = h.match(/lock=([A-Za-z0-9+/=]+)/);
+    if (!m) return false;
+    var rec = decodeLock(m[1]);
+    if (!rec) return false;
+    var local = readLock();
+    if (Number(rec.ts || 0) > Number(local.ts || 0)) {
+      writeLock(rec);
+      clearToken();
+    }
+    return true;
+  }
+  window.addEventListener('hashchange', function () { if (applyFromHash()) apply(); });
+
+  window.PMTLock = {
+    sha256: sha256,
+    read: readLock,
+    isUnlocked: isUnlocked,
+    verify: verify,
+    changePassword: changePassword,
+    applyRemoteLock: applyRemoteLock,
+    unlock: unlock,
+    lockNow: lockNow,
+    apply: apply,
+    shareLink: shareLink,
+    applyFromHash: applyFromHash
+  };
+
+  applyFromHash();
+  document.addEventListener('DOMContentLoaded', function () {
+    wire();
+  });
+  function wire() {
+    els.input = document.getElementById('lockInput');
+    els.error = document.getElementById('lockError');
+    var btn = document.getElementById('lockBtn');
+    function attempt() {
+      var pw = els.input ? els.input.value : '';
+      if (!pw) { showLock('请输入访问口令'); return; }
+      if (verify(pw, readLock())) { unlock(); }
+      else { showLock('口令不正确，请重试'); }
+    }
+    if (btn && !btn.__wired) {
+      btn.__wired = true;
+      btn.addEventListener('click', attempt);
+    }
+    if (els.input && !els.input.__wired) {
+      els.input.__wired = true;
+      els.input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); attempt(); } });
+    }
+    apply();
+  }
+  wire();
+})();
+</script>
+
 <script>
 (function () {
+  function boot() {
   'use strict';
 
   const KEY = 'pomodoro_studio_v1';
@@ -2044,6 +2351,18 @@
       state.quickTags = Array.from(new Set(state.quickTags.concat(o.quickTags))).filter(x => typeof x === 'string' && x.trim()).slice(0, 20);
     }
     if (o.settings && typeof o.settings === 'object') state.settings = Object.assign({}, defaults.settings, state.settings, o.settings);
+    // 口令哈希随云端状态一起走：别的设备改了口令后，本机需重新输入
+    maybeApplyRemoteLock(o);
+  }
+  // 云端口令记录比本地新 → 采用它并要求本机重新输入（改口令后其他设备强制重输）
+  function maybeApplyRemoteLock(o) {
+    if (!o || !o.lock || typeof o.lock !== 'object' || typeof o.lock.hash !== 'string') return false;
+    if (!window.PMTLock) return false;
+    const local = window.PMTLock.read();
+    if (!local || Number(o.lock.ts || 0) > Number(local.ts || 0)) {
+      return !!window.PMTLock.applyRemoteLock(o.lock);
+    }
+    return false;
   }
   function cloudPayload() {
     return {
@@ -2053,7 +2372,9 @@
       notes: state.notes,
       quickTags: state.quickTags,
       activeTaskId: state.activeTaskId,
-      cycle: state.cycle
+      cycle: state.cycle,
+      // 访问口令哈希随状态一起同步：别的设备改了口令后，本机需重新输入
+      lock: window.PMTLock ? window.PMTLock.read() : null
     };
   }
   function renderSyncStatus() {
@@ -2103,7 +2424,14 @@
     if (!state.syncCode || syncBusy) return;
     syncBusy = true; renderSyncStatus();
     let needRepush = false;
+    let abort = false;
     try {
+      // 推送前先看一眼云端口令：避免本机旧哈希覆盖云端已改的口令（服务端接口不变）
+      try {
+        const cur = await cloudRequest('GET');
+        if (cur && cur.data && maybeApplyRemoteLock(cur.data)) abort = true;
+      } catch (e) {}
+      if (abort) throw new Error('口令已更新，本机需重新解锁');
       const result = await cloudRequest('POST', { data: cloudPayload(), updatedAt: Date.now() });
       if (result && result.conflict && result.existing && result.existing.data) {
         // Cloud has newer data from another device: merge instead of overwriting local edits
@@ -2135,6 +2463,8 @@
       const result = await cloudRequest('GET');
       if (result && result.data) {
         const cloudTs = Number(result.updatedAt) || 0;
+        // 口令记录独立判定：即使数据时间戳没更新，也要检查云端口令是否已改
+        maybeApplyRemoteLock(result.data);
         if (doMerge || cloudTs > (state.updatedAt || 0)) {
           mergeState(result.data);
           state.updatedAt = Math.max(cloudTs, state.updatedAt || 0);
@@ -2238,7 +2568,14 @@
     $('setAmbient').value = s.ambient || 'off';
     $('setVolume').value = s.volume;
     renderSyncStatus();
+    refreshShareLink();
     $('settingsMask').classList.remove('hidden');
+  }
+  // 设备链接（带口令校验哈希）：换设备时用它在浏览器里打开
+  function refreshShareLink() {
+    const el = $('lockShareLink');
+    if (!el) return;
+    el.value = window.PMTLock ? window.PMTLock.shareLink() : '';
   }
   function closeSettings() { $('settingsMask').classList.add('hidden'); }
   // 计时条折叠：默认展开，可一键收起把版面完全让给待办与日记
@@ -2280,6 +2617,31 @@
     save(); renderAll(); closeSettings();
     toast('设置已保存');
   });
+  /* ---------- 访问口令（设置面板内修改） ---------- */
+  $('lockChangeBtn').addEventListener('click', () => {
+    if (!window.PMTLock) { toast('口令功能不可用'); return; }
+    const cur = $('lockCurrentPw').value || '';
+    const next = $('lockNewPw').value || '';
+    if (!cur) { toast('请先输入当前口令'); $('lockCurrentPw').focus(); return; }
+    if (!next) { toast('请输入新口令（4-32位）'); $('lockNewPw').focus(); return; }
+    const res = window.PMTLock.changePassword(cur, next);
+    if (!res.ok) { toast(res.msg || '修改失败'); return; }
+    $('lockCurrentPw').value = '';
+    $('lockNewPw').value = '';
+    refreshShareLink();
+    // 本机立即生效（口令哈希已写入本机 localStorage，并保持解锁）
+    // 若已开启云端同步，把新哈希推上去：其他设备下次同步后需重新输入口令
+    if (state.syncCode) pushCloud();
+    toast('访问口令已修改，本机已生效；其他设备需重新输入');
+  });
+  $('lockCopyLinkBtn').addEventListener('click', async () => {
+    const el = $('lockShareLink');
+    if (!el) return;
+    const link = window.PMTLock ? window.PMTLock.shareLink() : '';
+    try { await navigator.clipboard.writeText(link); toast('设备链接已复制'); }
+    catch (e) { el.select(); toast('请手动复制链接'); }
+  });
+
   $('clearDataBtn').addEventListener('click', () => {
     // In-page confirmation (native confirm() is unavailable in embedded previews)
     $('settingsMask').classList.add('hidden');
@@ -2409,6 +2771,13 @@
         pushCloud();
       }
     });
+  }
+  }
+  // 未解锁时整站不启动（内容不可见、不可操作）；解锁后再启动
+  if (window.PMTLock && !window.PMTLock.isUnlocked()) {
+    document.addEventListener('pmt-unlocked', function () { boot(); }, { once: true });
+  } else {
+    boot();
   }
 })();
 </script>
